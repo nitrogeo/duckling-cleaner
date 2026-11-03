@@ -1,0 +1,4 @@
+# build output
+/duckling
+# local scan reports, if anyone ever redirects output here
+/reports/

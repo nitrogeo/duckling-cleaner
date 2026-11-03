@@ -8,9 +8,10 @@
 - **Related:** [`../WORKLOG.md`](../WORKLOG.md) · sources below · evidence:
   [`evidence/bash-script-inventory.md`](evidence/bash-script-inventory.md)
 
-> **Status 11.02.2026 11:46pm:** M1a and M1b are implemented and tested (`go vet ./...`,
-> `go test ./...`, 28 tests, all passing). The reclaim total ships in the TUI with the
-> disclaimer agreed in the amendment below. Nothing has been run against real personal storage.
+> **Status 11.03.2026 12:15am:** M1a and M1b are done, and the first cleanup layer
+> (config roots, selection, plan, typed confirmation, revalidation) is documented in
+> [`cleanup-layer.md`](cleanup-layer.md). 43 tests pass. No real personal storage has
+> been scanned or cleaned.
 
 Sources actually read for this plan (nothing else was scanned):
 

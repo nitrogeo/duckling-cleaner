@@ -1,26 +1,141 @@
 # TODO
 
-Working list for Duckling. Newest at top. Each task carries enough context to be picked up
-without re-reading the whole plan.
+Working list for Duckling. Two parts: the project plan (derived from the Perplexity
+roadmap), then the current task with enough context to pick it up cold.
 
 ---
 
-## Task: Port the Bash storage workflow to Duckling (Go)
+## Project plan — the main tasks
 
-**Status:** M1a + M1b shipped 11.02.2026 · **Scope:** read-only scanner + TUI · **Plan:**
-`.dev/docs/milestone-1-scanner-plan.md` · **Evidence:**
+**Source:** `.docs/px plan and response.md` (Priorities 0–6), reconciled with
+`.dev/WORKLOG.md` and the code that actually exists.
+**Status as of:** 11.03.2026 12:35am CST.
+
+| # | Task | Status |
+| --- | --- | --- |
+| P0 | Prerequisites: toolchain, disk headroom, scope agreed | ✅ done |
+| P1 | M1a — read-only scanner, stdlib only | ✅ done |
+| P2 | M1b — minimal Bubble Tea interface | ✅ done |
+| P3 | First real-world read-only trial | ☐ next |
+| P4 | Expand analysis targets, one at a time | ◐ config roots exist; no new target added yet |
+| P5 | Cleanup execution design + implementation | ◐ first slice shipped; trash/audit/recovery not |
+| P6 | History, growth visualization, packaging | ☐ not started |
+
+### What each stage means
+
+**P0 — Prerequisites.** Go installed, version recorded, disk headroom checked, the
+thirteen M1a criteria enumerated, conflicts with the roadmap written down. Complete:
+Go 1.27.3, 128 GB disk with ~1.5 GB free, plan in `.dev/docs/`.
+
+**P1 — M1a scanner.** One explicit root, logical and allocated bytes recorded
+separately, hardlinks deduplicated by `(dev, ino)`, unreadable/missing/symlink
+states distinct from zero, deterministic text and JSON output, no subprocess or
+elevation. Complete and covered by tests.
+
+**P2 — M1b TUI.** Lists the scanner's result, selection/navigation, errors view,
+cancel, quit, resizes. Complete, smoke-tested in a terminal.
+
+**P3 — First real trial.** The owner names one directory; scan it read-only with
+explicit depth and limits; compare a few entries against `du`; record performance
+and anything confusing. **No deletion in this stage.** Gate: results understandable,
+limitations visible, no scope expansion.
+
+**P4 — More targets.** Add targets only from measured usage, one at a time. Each
+needs documented ownership and eligibility rules, why it matters, whether it
+reproduces, exclusions, accounting limits, fixture tests, and a read-only trial.
+"Cache" is never automatically safe. Complete when every target has a policy entry
+and evidence. Config-driven roots now exist, but no additional target has been
+added beyond the ported watchlist.
+
+**P5 — Cleanup execution.** A separate approval boundary, not a scanner extension.
+Decide eligible object types and operations, selection and confirmation, revalidation
+before operating, symlink/path containment, hardlink effects, failure reporting,
+trash/quarantine, and audit/recovery. Constraints: no arbitrary `rm -rf`, no
+elevation, no noninteractive destructive mode, one narrow target first, fixtures only,
+explicit approval before any real cleanup.
+
+**P6 — History and polish.** Versioned measurement history, incompatibility rules,
+retention, growth graphs, packaging, deliberate platform support. Only after
+scanning is trustworthy.
+
+### Definition of done for every milestone
+
+The worklog must contain: approved scope, changed files, the actual commands and
+results, known limitations and untested cases, a review of the diff, an explicit
+verdict (PASS / CHANGES REQUIRED / UNVERIFIED), and the next bounded task.
+
+### Scope decisions that diverge from the roadmap
+
+- **The reclaim estimate ships early.** The roadmap defers it; the owner asked for
+  the Bash-compatible number with a visible disclaimer. Recorded in the plan doc's
+  amendment.
+- **P5 partly precedes P3/P4.** The owner asked for a usable `duckling` command that
+  can select and clean paths before the first real read-only trial. The first slice
+  is built and fixture-tested, but **no real cleanup has been run** and the P3 trial
+  is still outstanding.
+
+### Next up, in order
+
+1. **P3:** run `duckling scan` read-only against one approved directory and compare
+   a few lines with `du`. No deletion.
+2. **P5 hardening:** decide whether deleted paths go to a trash/quarantine instead
+   of permanent removal, and whether to write an audit log.
+3. **P4:** add the next target only after the trial shows it matters.
+
+---
+
+## Task: default TUI, config roots, selection and cleanup (M2)
+
+**Status:** shipped 11.03.2026 · **Scope:** config + multi-root scan + selection +
+guarded removal · **Design:** `.dev/docs/cleanup-layer.md`
+
+**Context.** `duckling` with no arguments now opens the interface over the roots in
+`~/.config/duckling/config.json`, lists candidates, lets the user select
+safe/rebuildable paths, shows an exact plan, and removes only after typing `yes`.
+Selection, classification, and execution stay in separate packages.
+
+### Guards (each has a test)
+
+| Guard | Behavior |
+| --- | --- |
+| Root containment | a target must be strictly inside a configured root |
+| Policy re-check | the class is recomputed at apply time; only safe/rebuildable pass |
+| Symlinks | a symlink target is refused, never followed |
+| Nested selection | a parent wins; its children are not deleted twice |
+| Confirmation | plan screen, then the literal word `yes` plus enter |
+| Filesystem root | `/` is rejected at plan and at apply time |
+| Failure isolation | one failed path is reported; the rest still run |
+
+### Steps
+
+- [x] `internal/config` — JSON config, `~` expansion, nested-root dedupe, first-run create
+- [x] `internal/scan.WalkRoots` — merge several roots into one bundle
+- [x] `internal/clean` — plan, apply, revalidation, outcomes
+- [x] TUI rewrite — selection, plan, typed confirmation, result view, rescan
+- [x] `duckling` with no arguments opens the TUI; `config` subcommand added
+- [x] Fixture tests for config, clean, and TUI state transitions
+- [x] End-to-end tmux test: scan → select 2 → plan → yes → both removed → rescan
+- [ ] P3 real read-only trial
+- [ ] Trash/quarantine and audit log (P5 hardening)
+
+---
+
+## Task: Port the Bash storage workflow to Duckling (M1)
+
+**Status:** M1a + M1b shipped 11.02.2026 · **Scope:** read-only scanner + TUI ·
+**Plan:** `.dev/docs/milestone-1-scanner-plan.md` · **Evidence:**
 `.dev/docs/evidence/bash-script-inventory.md`
 
-**Context.** Duckling is a Go + Bubble Tea storage scanner/cleaner. The existing workflow is
-`storage-scan.sh` (read-only report), `storage-clean.sh` (dry-run by default), `storage-tui.sh`
-(Gum menu), plus two older scripts. The first milestone is a read-only scanner with an explicit
-`--root`, a policy table, text + JSON output, and fixture tests. No deletion, no sudo, no
-subprocesses, no real directories until the user approves one.
+**Context.** Duckling is a Go + Bubble Tea storage scanner/cleaner. The existing
+workflow is `storage-scan.sh` (read-only report), `storage-clean.sh` (dry-run by
+default), `storage-tui.sh` (Gum menu), plus two older scripts. The first milestone
+was a read-only scanner with an explicit `--root`, a policy table, text + JSON
+output, and fixture tests.
 
 ### Bash → Go mapping
 
-The scanner's math is the part that must not be copied silently. Measured on a throwaway
-fixture, not assumed:
+The scanner's math is the part that must not be copied silently. Measured on a
+throwaway fixture, not assumed:
 
 | Case | `du -s -B1` | `stat` / `%s` |
 | --- | --- | --- |
@@ -30,17 +145,19 @@ fixture, not assumed:
 
 What the Bash scanner actually does:
 
-- `du -B1` at `storage-scan.sh:138,141,171,219` → **allocated** bytes. `-B1` sets the unit, not the
-  metric; `--apparent-size` would be needed for logical bytes.
-- `find -printf '%s'` at `storage-scan.sh:193` and `storage-clean.sh:416` → **logical** bytes.
+- `du -B1` at `storage-scan.sh:138,141,171,219` → **allocated** bytes. `-B1` sets the
+  unit, not the metric; `--apparent-size` would be needed for logical bytes.
+- `find -printf '%s'` at `storage-scan.sh:193` and `storage-clean.sh:416` → **logical**
+  bytes.
 - So one report mixes both units, unlabelled.
-- `du` deduplicates hardlinks *within one invocation*, but `watch_item` runs one `du -s` per
-  target (`storage-scan.sh:214-229`), so hardlinked content inside two watch targets is counted
-  twice.
-- `RECLAIMABLE` (`storage-scan.sh:226-228`) sums those per-target results and prints it as
-  "Estimated safe reclaim" (`:492`).
+- `du` deduplicates hardlinks *within one invocation*, but `watch_item` runs one
+  `du -s` per target (`storage-scan.sh:214-229`), so hardlinked content inside two
+  watch targets is counted twice.
+- `RECLAIMABLE` (`storage-scan.sh:226-228`) sums those per-target results and prints
+  it as "Estimated safe reclaim" (`:492`).
 - Every measurement is wrapped in `2>/dev/null` and then `${b:-0}`
-  (`storage-scan.sh:138,171,219-220`), so an unreadable path and an empty path look identical.
+  (`storage-scan.sh:138,171,219-220`), so an unreadable path and an empty path look
+  identical.
 
 Go behavior:
 
@@ -54,23 +171,19 @@ Go behavior:
 
 The reclaim total is a deliberate compromise, not a correctness claim:
 
-- It is shown in the **TUI** with a one-line disclaimer under it: an estimate, may double-count
-  shared/hardlinked data, does not account for compression, snapshots, or overlay filesystems,
-  and is not a promise of freed space.
-- The CLI prints per-entry numbers; `--json` carries `reclaim_estimate` as a number plus
-  `"reclaim_is_estimate": true`.
+- It is shown in the **TUI** with a one-line disclaimer under it: an estimate, may
+  double-count shared/hardlinked data, does not account for compression, snapshots,
+  or overlay filesystems, and is not a promise of freed space.
+- The CLI prints per-entry numbers; `--json` carries `reclaim_estimate` as a number
+  plus `"reclaim_is_estimate": true`.
 - Wording never says "safe", "guaranteed", or "will free". The number is labelled
   `estimated reclaim (rough)`.
-
-Acceptance for this task is the thirteen M1a criteria in the plan doc, plus: the TUI shows the
-estimate with the disclaimer, and `go test ./...` covers allocated vs logical, sparse files,
-hardlinks, symlinks, unreadable directories, empty dirs, missing roots, ordering, and JSON shape.
 
 ### Steps
 
 - [x] Install Go (`sudo pacman -S --needed go`) and record `go version` — go1.27.3
 - [x] M1a: `go.mod`, `cmd/duckling`, `internal/scan`, `internal/policy`, `internal/report`
-- [x] M1a tests: temporary fixtures only (28 tests, `go test ./...` green)
+- [x] M1a tests: temporary fixtures only
 - [x] M1a README: honest status + real commands
 - [x] M1b: Bubble Tea list over the same `Result`, with the reclaim estimate + disclaimer
 - [x] Manual terminal smoke test on a fixture, not real storage
@@ -78,5 +191,5 @@ hardlinks, symlinks, unreadable directories, empty dirs, missing roots, ordering
 
 ### Not in this task
 
-Deletion, selection/apply UX, sudo/system targets, history/deltas, growth graphs, the Gum
-launcher, and any `bash -c` custom-step equivalent.
+Sudo/system targets, history/deltas, growth graphs, the Gum launcher, and any
+`bash -c` custom-step equivalent.

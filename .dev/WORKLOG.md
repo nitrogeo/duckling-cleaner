@@ -3,6 +3,144 @@
 Timeline for this repo: what was asked, what changed, what was checked, and what is still open.
 Newest entries first, older entries untouched. New entries go above the `---`.
 
+## 11.03.2026 12:40am CST — A bare `--root` means the current directory
+
+### Overview
+
+The owner built the binary, ran `duckling` (not on `PATH`), then `./duckling tui --root`
+and got `flag needs an argument: -root`. Neither is a defect, but the second is a real
+ergonomic gap: for a tool whose headline action is "look at what grew here", requiring a
+value to say "here" is friction. `--root` with no value now scans the working directory
+for both `tui` and `scan`.
+
+— Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+### What changed
+
+- **`cmd/duckling/main.go`**: `fillBareRoot` rewrites a valueless `--root`/`-root`
+  followed by another flag or nothing into `--root=<working directory>`; `withBareRoot`
+  supplies the directory and is applied in `run` to `scan` and `tui`. Usage text and both
+  flag descriptions say what the bare form means.
+- **`cmd/duckling/main_test.go`** (new): table tests over the rewrite (absent, `--root
+  DIR`, `--root=DIR`, bare at end, bare before another flag, bare twice) plus a parse
+  test proving the arguments that used to fail now parse.
+- **`README.md`**: the bare form, why it is not `.`, and how to call the binary as
+  `duckling` (`~/.local/bin` is on this machine's `PATH`; `~/go/bin` is not).
+
+### Decisions
+
+- **An absolute working directory, not `.`.** `config.Expand` resolves a relative path
+  against home, so `--root .` would have meant `$HOME` — a silent, wrong scan of home.
+- **Rewriting arguments, not `IsBoolFlag`.** Making `--root` a boolean flag is the
+  textbook trick, but Go then stops consuming the value, so `--root /y` would break.
+  Rewriting before `Parse` leaves every documented form untouched.
+- **No `PATH` change.** Adding `~/go/bin` to the owner's shell config is machine work this
+  task does not own; the README states the two working options instead.
+
+### Validation
+
+- `go vet ./...`, `go test ./...` — pass, including the new tests.
+- `go build -o duckling ./cmd/duckling` — pass.
+- In `/tmp/opencode/bare-root-demo`: `duckling scan --root` reported
+  `root: /tmp/opencode/bare-root-demo`; `duckling tui --root --min-size nonsense` reached
+  config validation instead of flag parsing, which is the failure that was reported;
+  `duckling scan --root <dir> --json` unchanged.
+- **Not checked:** the interactive TUI itself was not launched (a bare `--root` now opens
+  it, and the terminal was not available for a render test). No deletion path was
+  exercised.
+
+### Follow-up
+
+- Real read-only trial on the owner's machine is still the next step in `TODO.md`.
+
+---
+
+
+## 11.03.2026 12:02–12:20am CST — Default TUI, config roots, selection and guarded cleanup
+
+### Overview
+
+Made `duckling` usable with no arguments: it opens the interface, scans the roots from a
+JSON config, lists candidates with class and sizes, lets the owner select `safe` /
+`rebuildable` paths, shows an exact plan, and removes them only after the word `yes` is
+typed. This is the first build that deletes anything. All deletion evidence is from a
+fake home and tmux; no real personal path has been touched.
+
+### What changed
+
+- **`internal/config/config.go`** (new): `~/.config/duckling/config.json`, created with
+  defaults on first run; `~` expansion, home-relative paths, nested-root dedupe, `/`
+  refused, bad JSON reported.
+- **`internal/scan/bundle.go`** (new): `WalkRoots` merges several roots into one
+  `Bundle`; a missing root becomes a warning, and only an all-roots failure is an error.
+- **`internal/clean/clean.go`** (new): `Build` validates candidates against roots and
+  policy and collapses nested selections; `Apply` rechecks each target (containment,
+  class, `Lstat` symlink) immediately before `RemoveAll`; per-target outcomes.
+- **`internal/tui/tui.go`** (rewritten): scan → list → plan → apply → result, with
+  checkboxes, select-all/clear, errors view, typed confirmation, rescan, and resize
+  handling.
+- **`cmd/duckling/main.go`**: no arguments launches the TUI; new `config` subcommand;
+  `tui` accepts `--config` and an optional `--root` override; `scan` still requires
+  `--root`.
+- **`internal/units/size.go`** (new): size parsing moved out of `package main` so config
+  and flags share one parser.
+- **`README.md`**, **`TODO.md`**, **`.dev/docs/cleanup-layer.md`** (new),
+  **`.dev/human-learning.md`** (new): behavior, staged plan, deletion design, and the
+  filesystem concepts behind the numbers.
+
+### Decisions
+
+- **P5 partly precedes P3/P4.** The Perplexity roadmap puts cleanup last; the owner
+  asked for a working `duckling` first. That divergence is recorded in `TODO.md`, and
+  the real read-only trial is still the next step.
+- **Permanent removal, not trash.** A quarantine changes both safety and space
+  accounting (a move to another filesystem frees nothing), so it is its own decision,
+  not a hidden default.
+- **The typed `yes` is the confirmation.** No `--yes`, no single-key delete. `esc`
+  leaves the plan.
+- **Policy is rechecked, not trusted.** The plan carries a class for display; `Apply`
+  recomputes it, which is what makes a stale plan harmless.
+- **Class stays informational.** Only `safe` / `rebuildable` are selectable; `review`
+  and `unknown` are not silently upgraded.
+- **Config is JSON, stdlib.** No TOML dependency for six fields.
+
+### Validation
+
+- `gofmt -l .` empty; `go vet ./...` clean; `go test -count=1 ./...` → 43 tests across
+  7 packages, all `ok`.
+- Fixture TUI run (fake `$HOME=/tmp/opencode/dkhome`, two cache dirs + a `docs/` dir):
+  - list showed `2.9 MiB` and `1.9 MiB`, both `safe`, checkboxes and disclaimer;
+  - selecting both and pressing `x` showed `2 targets · 4.8 MiB allocated`;
+  - typing `yes` + enter produced `2 removed · 0 failed · 4.8 MiB allocated removed`;
+  - `ls` confirmed both caches gone and `docs/keep.txt` intact;
+  - `r` rescanned to `0 files · 0 dirs`.
+- `duckling config` created the file and printed the resolved values; `scan` on the same
+  fixture matched `du`-style allocated bytes.
+- **Not verified:** no real personal cleanup, no trash/audit, no concurrent-modification
+  race test, no terminal-rendering automation (manual tmux only).
+
+### Subtasks
+
+- [x] Config package + first-run creation
+- [x] Multi-root scan bundle
+- [x] Selection, plan, typed confirmation, apply, result, rescan
+- [x] Guards with tests: containment, recheck, symlink, nesting, `/`, partial failure
+- [x] `duckling` with no arguments and `duckling config`
+- [x] Worklog, cleanup design doc, learning notes, README, TODO
+- [ ] P3 real read-only trial
+- [ ] Trash/quarantine and audit log
+
+### Follow-up
+
+- The two earlier items remain: no real directory scanned yet, and the CLI `130` path is
+  tested at the scan layer but not end-to-end.
+- The human-learning doc is deliberately about this work's mechanics (blocks, inodes,
+  symlinks, MVU), not browser behavior.
+
+— Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+---
+
 ## 11.02.2026 11:26–11:52pm CST — M1a scanner + M1b TUI, first runnable build
 
 ### Overview

@@ -3,6 +3,52 @@
 Timeline for this repo: what was asked, what changed, what was checked, and what is still open.
 Newest entries first, older entries untouched. New entries go above the `---`.
 
+## 11.03.2026 11:47pm CST — Plan only: config targets, command recipes, main menu
+
+### Overview
+
+The owner asked for three things (main menu; custom scan roots with everything cleanable;
+cleanup commands in config) and asked for a plan before code. Nothing implemented. Two
+findings changed the shape of the request, and one of them is a real trap.
+
+— Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+### What changed
+
+- **`.dev/docs/config-driven-targets-and-commands.md`** (new): five ordered steps, config
+  schema v2 with v1 compatibility, precedence rules for `cleanable` vs builtin `never`,
+  the `internal/recipe` package that would become the only `os/exec` importer, risks, and
+  three decision points.
+- **`TODO.md`**: new M3 backlog section with the six items and why each is not config-only.
+
+### Decisions
+
+- **"All scanned dirs cleanable" is a policy change, not a config field.** Eligibility is
+  hardcoded in `tui.go:287`, `clean.go:75`, and `clean.go:143`; a new JSON key would be
+  dropped silently by `json.Unmarshal`. Writing the config first would have looked like a
+  fix and changed nothing.
+- **Builtin `never` outranks a config root** unless the root sets `override_protection`,
+  and `/` and `~` are refused even then — otherwise "scan home, everything cleanable" puts
+  `~/.ssh` one keystroke from deletion.
+- **Not coded yet.** D1 (does a configured command run, or is it only printed?) changes
+  the safety story in the README, so it waits for the owner.
+
+### Validation
+
+- Claims above read from source, not assumed: `policy.Classify` prefix-subtree matching,
+  the three eligibility sites, `config.go` flat struct, `tui.New` scanning immediately.
+- **Not checked:** whether `yay -Sc` honours `--noconfirm` on this machine, and whether
+  `journalctl --vacuum-*` needs root here. Both are flagged as probes in the plan.
+- No code, no tests run beyond the earlier `go test ./...` pass.
+
+### Follow-up
+
+- Owner answers D1; then Step 1 (config v2) and Step 2 (policy) are each independently
+  shippable.
+
+---
+
+
 ## 11.03.2026 12:40am CST — A bare `--root` means the current directory
 
 ### Overview

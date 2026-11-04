@@ -5,6 +5,35 @@ roadmap), then the current task with enough context to pick it up cold.
 
 ---
 
+## Backlog — M3: config-driven targets, cleanup commands, main menu
+
+**Status:** scoped, not started · **Requested:** 11.03.2026 10:41am and 11:46pm CST ·
+**Plan:** [`.dev/docs/config-driven-targets-and-commands.md`](.dev/docs/config-driven-targets-and-commands.md)
+· **Blocked on:** D1 below (how far a configured command is allowed to go)
+
+What the owner asked for, in their words: a main menu for the main modes; more and custom
+directories to scan, editable in config, with **everything scanned cleanable**; and
+**cleanup commands** in config — yay cache autoclean, `trash-empty`, journal vacuum *with
+a recent-errors check first*, and choosing which of those to run — exposed as another
+option in the interface.
+
+| # | Item | Why it is not "just config" |
+| --- | --- | --- |
+| 1 | `roots` become objects: `path`, `cleanable`, `note`, `override_protection`; v1 files still load | eligibility is hardcoded in 3 places (`tui.go:287`, `clean.go:75`, `clean.go:143`), so an unknown JSON key is silently ignored |
+| 2 | a `cleanable` root produces selectable rows | `Classify` is prefix-subtree: `~/Downloads` is `never` top to bottom, `~/dev` matches nothing |
+| 3 | builtin `never` still wins inside a cleanable root, with an explicit override | scanning `~` as cleanable must not make `~/.ssh` deletable |
+| 4 | `commands` array: `measure`, `check`, `run`, `needs_root`, `enabled` | needs `os/exec`, which the project currently does not import **by design** |
+| 5 | main menu: Scan / Cleanup commands / Config / Quit | the TUI scans in `New`; there is no menu state |
+| 6 | README safety section rewritten | "no subprocesses" stops being true; "no shell, no elevation, typed `yes`" must stay true |
+
+**D1 — decide before coding:** (a) show the command, never run it; (b) run `check`
+read-only and gate `run` behind the plan screen + `yes`, refusing `needs_root`
+*(planned)*; (c) run reads, print writes. Recommendation (b).
+
+Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+---
+
 ## Project plan — the main tasks
 
 **Source:** `.docs/px plan and response.md` (Priorities 0–6), reconciled with

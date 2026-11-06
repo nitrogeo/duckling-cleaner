@@ -3,7 +3,7 @@
 - **Goal:** the owner edits one JSON file to control which directories are scanned, which of
   those are cleanable, and which cleanup commands the interface offers — plus a main menu so
   the modes are visible instead of implied.
-- **Status:** draft — waiting on D1 (command execution mode) before any code.
+- **Status:** shipped 11.05.2026 — implemented as D1 = (b) plus an opt-in sudo unlock.
 - **Asked by:** owner, 11.03.2026 10:41am and 11:46pm CST.
 - **Author:** DeepSeek V4.1 Flash Free (opencode, provider: opencode)
 - **Related:** `internal/config/config.go`, `internal/policy/policy.go`, `internal/clean/clean.go`,

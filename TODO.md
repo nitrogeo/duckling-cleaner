@@ -7,9 +7,9 @@ roadmap), then the current task with enough context to pick it up cold.
 
 ## Backlog — M3: config-driven targets, cleanup commands, main menu
 
-**Status:** scoped, not started · **Requested:** 11.03.2026 10:41am and 11:46pm CST ·
+**Status:** shipped 11.04–11.05.2026 · **Requested:** 11.03.2026 10:41am and 11:46pm CST ·
 **Plan:** [`.dev/docs/config-driven-targets-and-commands.md`](.dev/docs/config-driven-targets-and-commands.md)
-· **Blocked on:** D1 below (how far a configured command is allowed to go)
+· **Decision:** D1 = (b), run gated, plus an opt-in sudo unlock
 
 What the owner asked for, in their words: a main menu for the main modes; more and custom
 directories to scan, editable in config, with **everything scanned cleanable**; and
@@ -17,18 +17,24 @@ directories to scan, editable in config, with **everything scanned cleanable**; 
 a recent-errors check first*, and choosing which of those to run — exposed as another
 option in the interface.
 
-| # | Item | Why it is not "just config" |
+| # | Item | Status |
 | --- | --- | --- |
-| 1 | `roots` become objects: `path`, `cleanable`, `note`, `override_protection`; v1 files still load | eligibility is hardcoded in 3 places (`tui.go:287`, `clean.go:75`, `clean.go:143`), so an unknown JSON key is silently ignored |
-| 2 | a `cleanable` root produces selectable rows | `Classify` is prefix-subtree: `~/Downloads` is `never` top to bottom, `~/dev` matches nothing |
-| 3 | builtin `never` still wins inside a cleanable root, with an explicit override | scanning `~` as cleanable must not make `~/.ssh` deletable |
-| 4 | `commands` array: `measure`, `check`, `run`, `needs_root`, `enabled` | needs `os/exec`, which the project currently does not import **by design** |
-| 5 | main menu: Scan / Cleanup commands / Config / Quit | the TUI scans in `New`; there is no menu state |
-| 6 | README safety section rewritten | "no subprocesses" stops being true; "no shell, no elevation, typed `yes`" must stay true |
+| 1 | `roots` as objects: `path`, `cleanable`, `note`, `override_protection`; v1 string roots still load | ✅ `internal/config`, tests for both shapes |
+| 2 | a `cleanable` root produces selectable rows | ✅ `policy.WithDeclared` adds a `safe` rule for the subtree |
+| 3 | builtin `never` still wins inside a cleanable root, with explicit override; `/` and `~` refused | ✅ `policy.WithDeclared`, tests |
+| 4 | `commands` array: `measure`, `check`, `run`, `needs_root`, `disabled` | ✅ `internal/recipe`, the only `os/exec` importer |
+| 5 | main menu: Scan / Cleanup commands / Unlock root / Quit | ✅ `modeMenu`, no auto-scan |
+| 6 | README safety section rewritten | ✅ elevation and subprocess wording corrected |
+| 7 | sudo unlock for root-only recipes and root scanning | ✅ password → `sudo -S -v` once, wiped; root steps via `sudo -n`; scan re-execs `duckling scan --bundle-json` as root |
+| 8 | Trash recipe: size with the scanner, then `trash-empty` | ✅ default config, `measure` + `run`, no root needed |
 
-**D1 — decide before coding:** (a) show the command, never run it; (b) run `check`
-read-only and gate `run` behind the plan screen + `yes`, refusing `needs_root`
-*(planned)*; (c) run reads, print writes. Recommendation (b).
+**D1 — decided:** (b). `check` runs read-only and its output is shown; `run` needs the
+plan screen and a typed `yes`. `needs_root` is printed rather than executed *until*
+root is unlocked with `u`, and then it runs through `sudo -n`.
+
+**Still open:** whether `yay -Sc --noconfirm` is correct on this machine, and whether
+`journalctl --vacuum-time` accepts an unprivileged call (both recipes default to
+`needs_root` for accuracy). A real cleanup has still not been run.
 
 Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
 

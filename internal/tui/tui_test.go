@@ -37,8 +37,12 @@ func sampleModel() Model {
 		{Path: "/tmp/fixture/steam", Class: policy.ClassRebuildable},
 		{Path: "/tmp/fixture/docs", Class: policy.ClassNever},
 	})
-	m := New(context.Background(), func() {}, scan.Options{Depth: 2, MinSize: 0},
-		[]string{"/tmp/fixture"}, tbl, "/tmp/config.json")
+	m := New(context.Background(), func() {}, Deps{
+		Opts:       scan.Options{Depth: 2, MinSize: 0},
+		Roots:      []string{"/tmp/fixture"},
+		Table:      tbl,
+		ConfigPath: "/tmp/config.json",
+	})
 	m.mode = modeList
 	m.bundle = b
 	m.width, m.height = 300, 30
@@ -168,8 +172,11 @@ func TestDoneViewReportsOutcomes(t *testing.T) {
 
 func TestQuitKeyCancels(t *testing.T) {
 	cancelled := false
-	m := New(context.Background(), func() { cancelled = true }, scan.Options{},
-		[]string{"/tmp/fixture"}, policy.New(nil), "")
+	m := New(context.Background(), func() { cancelled = true }, Deps{
+		Opts:  scan.Options{},
+		Roots: []string{"/tmp/fixture"},
+		Table: policy.New(nil),
+	})
 	m.ready = true
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
 	_ = updated
@@ -182,7 +189,12 @@ func TestQuitKeyCancels(t *testing.T) {
 }
 
 func TestScanningViewMentionsRoots(t *testing.T) {
-	m := New(context.Background(), func() {}, scan.Options{Depth: 2}, []string{"/tmp/fixture"}, policy.New(nil), "/tmp/config.json")
+	m := New(context.Background(), func() {}, Deps{
+		Opts:       scan.Options{Depth: 2},
+		Roots:      []string{"/tmp/fixture"},
+		Table:      policy.New(nil),
+		ConfigPath: "/tmp/config.json",
+	})
 	m.mode = modeScanning
 	m.width, m.height = 100, 30
 	m.ready = true

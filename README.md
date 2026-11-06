@@ -1,8 +1,11 @@
 # Duckling — storage insight and guarded cleanup for Linux
 
-**Status: early but usable.** `duckling` scans the roots in its config, lets you select
-`safe` / `rebuildable` paths, shows an exact plan, and removes only after you type
-`yes`. There is no elevation and no shell execution.
+**Status: early but usable.** `duckling` starts on a menu: scan the roots in its
+config, select `safe` / `rebuildable` paths, review an exact plan, and remove only after
+you type `yes`. It also offers the cleanup commands from the config (trash, yay cache,
+root-only pacman and journal steps), each previewed first. There is no shell execution.
+Elevation is opt-in: `u` takes your sudo password once, wipes it, and lets root-only
+steps run through sudo's own timestamp.
 
 The Bash scripts this replaces are not in this repository. They live in
 `~/dotfiles/scripts/scripts/` (`storage-scan.sh`, `storage-clean.sh`, `storage-tui.sh`).
@@ -43,10 +46,23 @@ on first run:
 
 ```json
 {
-  "roots": ["~/.cache"],
+  "version": 2,
+  "roots": [
+    {"path": "~/.cache", "cleanable": true, "note": "regenerates"}
+  ],
   "depth": 2,
   "min_size": "50M",
-  "top": 0
+  "commands": [
+    {"name": "Trash",
+     "about": "empties the trash; permanent",
+     "measure": ["~/.local/share/Trash"],
+     "run": ["trash-empty"]},
+    {"name": "systemd journal",
+     "about": "vacuum entries older than 14 days",
+     "check": ["journalctl", "-p", "err", "-b", "--no-pager", "-n", "40"],
+     "run": ["journalctl", "--vacuum-time=14d"],
+     "needs_root": true}
+  ]
 }
 ```
 
@@ -54,7 +70,30 @@ A leading `~` is expanded, a relative path is read relative to home, and a root 
 inside another configured root is dropped (the shallow scan already covers it).
 `--root`, `--depth`, `--min-size`, and `--top` override the file for one run.
 
+**`cleanable`** is what makes rows selectable. It defaults to `false`: a root you added
+to measure is not a root you agreed to delete from. A root that the built-in policy calls
+`never` stays `never` unless the root sets `override_protection: true`; `/` and `~` are
+refused as cleanable either way. A `--root` given on the command line is an explicit
+choice, so it is cleanable.
+
+**commands** are recipes, not shell lines. `run` and `check` are argv arrays, so a pipe
+or `$(...)` cannot be expressed. `measure` is sized by the same scanner as the scan
+screen. `check` is read-only and its output is shown before you confirm. `run` executes
+only after the plan screen and a typed `yes`. `needs_root: true` is never executed by
+`duckling`: it prints the exact command for you to run, unless you unlocked root first.
+
+An older file with bare string roots still loads; it is not rewritten automatically.
+
 ### Interactive keys
+
+| Key | Action |
+| --- | --- |
+| `1` / `s` | scan the configured roots |
+| `2` / `c` | cleanup commands |
+| `u` | unlock root (asks for your sudo password once) |
+| `q` | quit, or leave the current screen |
+
+Scan screen:
 
 | Key | Action |
 | --- | --- |
@@ -63,7 +102,16 @@ inside another configured root is dropped (the shallow scan already covers it).
 | `a` / `n` | select all eligible / clear |
 | `x` | build the cleanup plan |
 | `e` | show per-path errors (when any) |
-| `q` / `esc` / `ctrl+c` | quit (cancels a running scan) |
+| `q` / `esc` | back to the menu (cancels a running scan) |
+
+Commands screen:
+
+| Key | Action |
+| --- | --- |
+| `space` | include / exclude a recipe |
+| `c` | run its read-only check and show the output |
+| `x` | run the selected recipes (plan screen, then `yes`) |
+| `r` | re-measure sizes |
 
 On the plan screen, type the word `yes` and press enter. `esc` goes back. After a
 cleanup, `r` rescans and `q` quits.
@@ -126,8 +174,12 @@ caches are matched by directory name *inside* a protected profile root, so
 
 - No file is opened for writing and no report file is created. Reading can still update
   access times on filesystems mounted without `noatime`.
-- No subprocesses: neither the scanner nor the cleaner imports `os/exec`.
-- No elevation.
+- No shell execution anywhere: the scanner, the cleaner, and the recipe runner all
+  take an argv list. `os/exec` exists only in `internal/recipe`, and it is never handed a
+  string to interpret.
+- No elevation unless you ask for it. `u` writes your password once to `sudo -S -v`,
+  wipes it, and every later root step uses `sudo -n` with sudo's own timestamp. Nothing
+  is stored in the config, the report, or the log.
 - Symlinks are recorded as `symlink` and never followed, including links inside the root.
 - An unreadable directory is reported as `unreadable` and the walk continues. It is
   never shown as 0 bytes. An empty directory is `0 bytes` and `measured` — distinct states.
@@ -144,9 +196,17 @@ caches are matched by directory name *inside* a protected profile root, so
 - Deletion requires the literal word `yes`; there is no `--yes` flag.
 - Each target reports its own outcome; one failure does not cancel the rest.
 
-Nothing is sent to a trash or quarantine: removal is permanent. There is no audit log,
-no active-application check, and a race between recheck and removal still exists. See
-the cleanup doc for the full list.
+Path removal sends nothing to a trash or quarantine: it is permanent, and there is no
+audit log, no active-application check, and a race between recheck and removal still
+exists. See the cleanup doc for the full list.
+
+**Commands** add a second boundary, and it is a different one:
+
+- Each recipe is shown with its exact argv before anything runs, and running needs the
+  plan screen plus a typed `yes`.
+- `needs_root` recipes are printed, not executed, unless root is unlocked in this session.
+- A configured command is your own file, so editing it is editing executable content.
+  Nothing in the config can express a shell, a pipe, or a `sudo` you did not unlock.
 
 ## Tests
 
@@ -164,18 +224,19 @@ containment, nested selection, partial cleanup failure, and TUI state transition
 
 ## Not built yet
 
-Trash/quarantine, an audit log, sudo/system targets (`/var`, journal, pacman, flatpak),
-history and deltas, growth graphs, and the Gum launcher. See `TODO.md` for the staged
+Trash/quarantine as a *destination*, an audit log, history and deltas, growth graphs,
+and the Gum launcher. See `TODO.md` for the staged
 plan and `.docs/px plan and response.md` for the source roadmap.
 
 ## Layout
 
 ```
 cmd/duckling/     flags, config wiring, exit codes
-internal/config/  JSON config, path expansion, nested-root dedupe
+internal/config/  JSON config, root objects, commands, path expansion
 internal/scan/    walk, sizing, hardlinks, multi-root bundle
 internal/policy/  classification table
 internal/clean/   plan, revalidation, removal, outcomes
+internal/recipe/  the only os/exec user: measure, check, run, sudo unlock
 internal/report/  text and versioned JSON
 internal/tui/     Bubble Tea scan/select/plan/clean interface
 internal/units/   size parsing shared by flags and config

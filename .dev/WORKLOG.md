@@ -3,6 +3,141 @@
 Timeline for this repo: what was asked, what changed, what was checked, and what is still open.
 Newest entries first, older entries untouched. New entries go above the `---`.
 
+## 11.05.2026 12:28pm CST — Storage-cleaning reference doc from old project logs
+
+### Overview
+
+The user asked to review the old storage-cleaning logs from other AI threads under
+`~/Documents/(01)-dev-git/@projects/` and produce a new reference file in
+`duckling-cleaner/refs-from-old/` describing the logistical work that was actually done — exact
+paths, sizes, commands, and directory-type categories — as bounds for what duckling should be able
+to automate without an AI.
+
+### What changed
+
+- **`refs-from-old/storage-cleaning-reference.md`** (new): compiles exact deletions from the real
+  clean logs (`clean-*.log`) and the 2026-10-20 `cleanup-log.txt`, plus the 11.02 backup audit and
+  the storage-megadoc decisions. Grouped by directory type (app cache, dev toolchain, Steam
+  non-game, trash, one-off installs, AI-tool backups), by command used (storage-clean.sh categories,
+  `yay -Sc` vs `rm -rf ~/.cache/yay/*`, `paccache -r` vs `rm -rf /var/cache/pacman/pkg/*`,
+  `journalctl --vacuum-size=200M`, `trash-empty 30`, `go clean -modcache`), with REVIEW/NEVER
+  categories and the protected-paths list, pending human decisions, and the safety incidents
+  (truncated-ELF 10.25, 32M-free emergency 10.26) that justify the bounds.
+
+### Decisions
+
+- Logistics only, not duckling design: this file records paths/sizes/commands/rules so the duckling
+  design (in `internal/`) has an evidence base instead of a guessed target list.
+- Distinguishes `yay -Sc` (old versions only) from `yay -Scc` (wipes DB too) and from `rm -rf
+  ~/.cache/yay/*` — they are not interchangeable.
+- Flags the known gap: duckling still has no snapshot/delta phase, so its target list is the
+  hardcoded set above rather than "what actually grew since last time."
+
+### Human actually learned
+
+- None recorded this session (logistics review only).
+
+### Validation
+
+- Every path+size in §1 traced to a real log file (`clean-*.log`, `cleanup-log.txt`, backup-audit
+  status.md); sizes marked "~" are session-doc estimates, everything else is exact bytes from logs.
+- Not verified: nothing — this is a documentation compile, no code was executed against the machine.
+
+### Subtasks
+
+- [x] Review old storage-cleaning logs
+- [x] Write `refs-from-old/storage-cleaning-reference.md`
+
+### Follow-up
+
+- Snapshot/delta phase for duckling (still draft in the old project's plan doc).
+
+— Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+## 11.05.2026 02:10am CST — Main menu, config roots with `cleanable`, cleanup commands, sudo unlock
+
+### Overview
+
+Implemented the M3 backlog from the plan of the same name: the interface opens on a
+menu, roots in the config carry a `cleanable` flag, and the config holds cleanup
+commands (trash, yay, pacman, journal) that the interface previews and runs. Root-only
+steps run through an opt-in sudo unlock. The owner's real config was migrated from v1
+to v2 by hand.
+
+— Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+### What changed
+
+- **`internal/config/config.go`**: `Root` accepts the v1 string form and the v2 object
+  form (`cleanable`, `override_protection`, `note`); new `commands` array
+  (`name`, `about`, `measure`, `check`, `run`, `needs_root`, `disabled`) using argv
+  lists only; `Normalize` refuses a cleanable `/` or home, drops nameless commands,
+  and reports a command with no run step; `Default` seeds Trash, yay, pacman, journal.
+- **`internal/policy/policy.go`**: `Rule.Source`, `Declared`, `WithDeclared`. A declared
+  root becomes a `safe` rule; a builtin `never` rule at the same path still wins unless
+  the root sets `override_protection`; deeper `never` rules keep winning on path length.
+- **`internal/recipe/recipe.go`** (new): `Measure` (sizes paths with the scanner, no `du`),
+  `Check`, `Run`, `RunAsRoot`, `Missing`, `Sudo`, `ScanAsRoot`. The only `os/exec` user.
+- **`internal/tui/tui.go`**: `modeMenu`, `modeCommands`, `modeCommandPlan`,
+  `modeCommandRunning`, `modeCommandDone`, `modeSudo`; `Deps` replaces the argument list;
+  no scan until the owner asks; scans go through `sudo -n` when root is unlocked.
+- **`cmd/duckling/main.go`**: builds the declared policy table from the config; `--root`
+  on the command line counts as cleanable; `scan --bundle-json` / `--roots` / `--home` /
+  `--min-size-bytes` are the internal path used by the root scan.
+- **`README.md`**, **`TODO.md`**, usage text: the "no subprocesses / no elevation"
+  claims replaced with the boundary that actually holds.
+- **`~/.config/duckling/config.json`** (outside the repo): migrated to v2, keeping the
+  existing `~/.cache` root. Now carries `cleanable: true` and the four recipes.
+
+### Decisions
+
+- **The password never touches the app's own state.** It is typed into a `secret` behind
+  a pointer (Bubble Tea copies the model on every message, so a value field would copy
+  the bytes), sent once to `sudo -S -v`, and zeroed. Every later root step uses `sudo -n`
+  with sudo's own timestamp. Nothing is written to config, report, or screen.
+- **`sudo -k` is not called on exit.** The timestamp belongs to the owner, not to
+  duckling; expiring it would break the sudo they just typed for another shell.
+- **Root scanning re-execs the binary** (`scan --bundle-json` through `sudo -n`) instead
+  of opening files as root inside the TUI. One code path measures both cases, and the
+  classifier stays in the parent's home rather than sudo's.
+- **A `--root` argument is cleanable, a config root is not unless it says so.** The CLI
+  form is an explicit action; the config form is a standing permission.
+- **`override_protection` exists but is loud.** `/` and `~` are refused regardless, so
+  "scan home, everything cleanable" cannot put `~/.ssh` one keystroke from deletion.
+
+### Validation
+
+- `go vet ./...`, `go test ./...` — pass (8 packages), including new tests:
+  `policy/declared_test.go` (declared root, nested `never`, override, `/` refusal),
+  `config/v2_test.go` (v1 strings still load, v2 objects, home refusal, default Trash
+  recipe, unknown-field behavior), `recipe/recipe_test.go` (argv is not a shell, output
+  and exit-code capture, `needs_root` refusal, `sudo -n` needs an unlock, password
+  wiping, `Missing`), `tui/menu_test.go` (menu is first, no auto-scan, commands list,
+  typed `yes` gate, masked password, `needs_root` skipped while locked),
+  `tui/integration_test.go` (real scan of a temp fixture → select → plan → yes →
+  removed → back to the menu; every screen renders).
+- Real pty smoke test: `script -q` rendered the menu with 1 root, depth 2, 50 MiB, and
+  "4 configured". The key injection did not reach the program under `script`, so the
+  interactive loop itself was **not** driven in a terminal.
+- `duckling scan --bundle-json --roots a,b` round-trips into a `scan.Bundle`
+  (verified by parsing the output).
+- **Not verified:** any real cleanup, any real `sudo` unlock, `yay -Sc --noconfirm`,
+  and `journalctl --vacuum-time` privilege requirements. Everything deletion-shaped
+  used `t.TempDir()` fixtures.
+
+### Follow-up
+
+- **02:12am: a stale binary, not a bad config.** `duckling` on `PATH` resolved to
+  `~/.local/bin/duckling` from 11.03 05:40 — the pre-v2 build — so it rejected the v2
+  config with `cannot unmarshal object into Config.roots.0 of type string`. Rebuilding
+  into `~/.local/bin` fixed it. The parse error now names the expected version, so the
+  next drift says which side is stale.
+- Drive the interactive loop once in a real terminal: menu → commands → check → run the
+  111 MB trash; then the P3 read-only trial is still outstanding.
+
+---
+
+
 ## 11.03.2026 11:47pm CST — Plan only: config targets, command recipes, main menu
 
 ### Overview

@@ -16,7 +16,7 @@ func TestLoadCreatesDefaultsWhenMissing(t *testing.T) {
 	if !res.Created {
 		t.Fatal("missing file was not reported as created")
 	}
-	if len(res.Config.Roots) != 1 || res.Config.Roots[0] != filepath.Join(home, ".cache") {
+	if len(res.Config.Roots) != 1 || res.Config.Roots[0].Path != filepath.Join(home, ".cache") {
 		t.Fatalf("roots = %v", res.Config.Roots)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -45,7 +45,12 @@ func TestLoadRejectsBadJSON(t *testing.T) {
 func TestNormalizeExpandsAndDropsNestedRoots(t *testing.T) {
 	home := "/home/example"
 	cfg, warn := Normalize(Config{
-		Roots:   []string{"~/.cache", "/home/example/.cache/pip", "/tmp/other", "relative"},
+		Roots: []Root{
+			{Path: "~/.cache"},
+			{Path: "/home/example/.cache/pip"},
+			{Path: "/tmp/other"},
+			{Path: "relative"},
+		},
 		Depth:   0,
 		MinSize: "",
 	}, home)
@@ -55,7 +60,7 @@ func TestNormalizeExpandsAndDropsNestedRoots(t *testing.T) {
 		t.Fatalf("roots = %v, want %v", cfg.Roots, want)
 	}
 	for i := range want {
-		if cfg.Roots[i] != want[i] {
+		if cfg.Roots[i].Path != want[i] {
 			t.Fatalf("roots = %v, want %v", cfg.Roots, want)
 		}
 	}
@@ -68,8 +73,8 @@ func TestNormalizeExpandsAndDropsNestedRoots(t *testing.T) {
 }
 
 func TestNormalizeRefusesFilesystemRoot(t *testing.T) {
-	cfg, warn := Normalize(Config{Roots: []string{"/"}}, "/home/example")
-	if cfg.Roots[0] != "/home/example/.cache" {
+	cfg, warn := Normalize(Config{Roots: []Root{{Path: "/"}}}, "/home/example")
+	if cfg.Roots[0].Path != "/home/example/.cache" {
 		t.Fatalf("roots = %v", cfg.Roots)
 	}
 	if len(warn) != 2 {

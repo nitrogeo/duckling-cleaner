@@ -37,6 +37,9 @@ type Rule struct {
 	Class  Class
 	Reason string
 	Names  []string
+	// Source is "" for a built-in rule and SourceConfig for one that came
+	// from the owner's config file.
+	Source string
 }
 
 // Table is an ordered set of rules. The zero value is not usable; use New.
@@ -64,12 +67,64 @@ func New(rules []Rule) *Table {
 		if (len(a.Names) > 0) != (len(b.Names) > 0) {
 			return len(a.Names) > 0
 		}
+		// A rule declared in the config wins over a built-in rule on the same
+		// path, including one that says "never". WithDeclared only emits such
+		// a rule when the owner asked for it.
+		if (a.Source == SourceConfig) != (b.Source == SourceConfig) {
+			return a.Source == SourceConfig
+		}
 		if (a.Class == ClassNever) != (b.Class == ClassNever) {
 			return a.Class == ClassNever
 		}
 		return false
 	})
 	return &Table{rules: cp}
+}
+
+// SourceConfig marks a rule that came from the owner's config file.
+const SourceConfig = "config"
+
+// Declared is a configured root the owner marked cleanable.
+type Declared struct {
+	Path string
+	// Override allows the declared rule to outrank a built-in "never" rule.
+	Override bool
+}
+
+// WithDeclared layers the cleanable roots from the config over the built-in
+// table.
+//
+// A root the built-in table calls "never" is left alone unless Override is
+// set, and the caller gets a warning explaining why. Deeper "never" rules win
+// on their own: path length decides, so a cleanable root still cannot reach a
+// protected directory underneath it.
+func WithDeclared(base *Table, decl []Declared) (*Table, []string) {
+	if len(decl) == 0 {
+		return base, nil
+	}
+	var rules []Rule
+	if base != nil {
+		rules = append(rules, base.Rules()...)
+	}
+	var warnings []string
+	for _, d := range decl {
+		if d.Path == "" || d.Path == "/" {
+			continue
+		}
+		class, _ := base.Classify(d.Path)
+		if class == ClassNever && !d.Override {
+			warnings = append(warnings, d.Path+" stays protected: the built-in policy marks it never "+
+				"(add override_protection in the config to overrule that)")
+			continue
+		}
+		rules = append(rules, Rule{
+			Path:   d.Path,
+			Class:  ClassSafe,
+			Reason: "declared cleanable in the config",
+			Source: SourceConfig,
+		})
+	}
+	return New(rules), warnings
 }
 
 // Classify returns the class and reason for path, or ClassUnknown.

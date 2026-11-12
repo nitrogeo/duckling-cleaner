@@ -5,6 +5,28 @@ roadmap), then the current task with enough context to pick it up cold.
 
 ---
 
+## 11.10.2026 10:19pm CST — Rules learned from a live bash-script cleanup
+
+**Status:** backlog · **Source:** `storage-management-megafix/docs/sessions/2026-11-10-batch-c-zed-steam/status.md`
+· **Context:** the owner is staying on `storage-clean.sh` until they have time to learn Go, so these
+came out of a real 1.3G reclaim rather than a design session. Each one is a rule Duckling should
+already know, not a feature to invent.
+
+| # | Rule | Where it belongs | Why it matters |
+| --- | --- | --- | --- |
+| 1 | **Zed keeps one full agent binary per update and never prunes.** Keep the newest `v_*` per agent; delete the rest. Must span **both** `external_agents/registry/<agent>/` and the legacy `external_agents/<agent>/<agent>/` tree. | a builtin cleanup recipe / rule set | 285M of dead binaries on this machine; a registry-only check misses half of them |
+| 2 | `~/.local/share/zed/languages` is a **download cache**, not an install. Safe on a full disk; re-fetched when a file of that language is opened. | new builtin target, class `rebuildable` | 505M |
+| 3 | `~/.local/share/Steam/package` is a **download cache** (runtime zips/patches). Installed runtimes live in `ubuntu12_32` / `ubuntu12_64` / `steamrt64` and must never be confused with it. | Steam recipe | 486M, and it is the part that looks risky but is not |
+| 4 | **`--min-size 50` hides real wins on a full disk.** On this machine it skipped Sublime (37M) and Go (26M). A 100%-full disk should lower the default threshold automatically, or say loudly what it skipped. | threshold policy | a "nothing to do" result that is actually 60M is the failure mode that makes the user distrust the tool |
+| 5 | **Ignore-nothing contract:** a front-end must not silently drop CLI arguments. `storage --category caches --apply` opened a menu and exited "Cancelled." | TUI/arg parsing | silent no-op reads as a bug and wastes a 100%-full-disk emergency round |
+
+**Not yet verified:** that Zed re-downloads a language server on demand, and that Steam launches
+cleanly after `package/` is emptied. Both are re-download paths, but neither was exercised.
+
+Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+---
+
 ## Backlog — M3: config-driven targets, cleanup commands, main menu
 
 **Status:** shipped 11.04–11.05.2026 · **Requested:** 11.03.2026 10:41am and 11:46pm CST ·

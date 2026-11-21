@@ -5,6 +5,65 @@ roadmap), then the current task with enough context to pick it up cold.
 
 ---
 
+## 11.16.2026 09:45pm CST — Detectors: a directory that keeps rebuilding itself
+
+**Status:** backlog · **Evidence:** `storage-management-megafix/docs/sessions/2026-11-16-oscillator-and-deep-sweep/status.md`
+· **Context:** free space swung 0 ↔ 500M every 20–30 min. The culprit was not a growing directory at
+all — it was a *failing retry loop*: Zen's scheduled backup rebuilt a 501M profile copy into
+`backups/snapshots/staging-0` on every attempt, failed with `errorCode 9`, and tried again. The tell
+was that **every file inside the staging dir shared one mtime second**, and that second equalled
+`browser.backup.backup-debug-info.lastBackupAttempt`.
+
+| # | Item | Why it matters |
+| --- | --- | --- |
+| 1 | **Retry-loop detector** — if a directory's files all share a single mtime second (or one mtime within ±2s), and the directory is >100M, flag it as "rebuilt in one pass, likely a failing job" | this class of churn is invisible to size-ranked scans, which is why three sessions of `du` never found it |
+| 2 | **Oscillation watcher** — sample free space every 60s for 30 min, report peak→trough amplitude and period | turns "it keeps going to zero" into a measured cycle instead of a guess |
+| 3 | **`editors` category** — `{Code,VSCodium,Cursor,desktop-plus}/CachedExtensionVSIXs` and its `.trash/` | 402M hid in `~/.config/Code/CachedExtensionVSIXs` while the script reported nothing; the big files sit in `.trash/` |
+| 4 | **`lang` category** — npm `_cacache`, bun `install`, `~/.nvm/versions/*/lib/node_modules`, `~/.rustup/toolchains/*` | a single Node version carried 2.3G of global AI CLIs (`openclaw` 1.2G, `@google/gemini-cli` 954M) |
+| 5 | **Browser CRX caches** — `extensions_crx_cache` (228M) and `component_crx_cache` (72M) | regenerable extension installers Chrome keeps forever |
+| 6 | **Deep-tree breakdown for `~/.config` and `~/.local`** | both were 11G and had never been ranked; `du` at home top level hides the whole story |
+| 7 | **"Repo parked inside a profile" detector** — flag `.git/objects/pack/*.pack` files found outside normal project roots | a 420M Firefox theme clone sat inside the browser profile; **376M of it was one git packfile**, invisible to any cache-based rule |
+| 8 | **Pending decisions to encode as flags:** `~/.codex/packages` (851M, holds live releases — needs a "keep newest per family" rule), `~/.wine` (575M), stale Firefox `chrome-* = stupid ultima` (420M, a theme git repo not the live profile), `~/.local/delta.app` (211M duplicate), `~/.gemini` (260M separate install) | each needs a per-item approval prompt, not a category |
+| 9 | **Never touch:** `~/.config/opencode/node_modules` (453M) while a session is live; `~/Applications` AppImages; `~/.local/share/Steam/steamapps/common` (4.2G of games) | documented so a future scan does not "find" them again |
+
+**Not verified:** that disabling Zen's scheduled backup ends the churn; the retry loop is inferred from
+matching timestamps and an empty destination.
+
+Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+---
+
+## 11.12.2026 08:47pm CST — What actually refills the disk + selectable per-directory cleanup
+
+**Status:** backlog · **Evidence:** `storage-management-megafix/docs/sessions/2026-11-12-dev-tooling-refill/status.md`
+· **Context:** the disk went from 2.0G to 5.0M free in 48h. None of it was browser cache. Duckling's
+target model should reflect what actually grows, and the cleanup UX should let the owner pick
+individual directories rather than whole categories.
+
+**The refill (measured):** `/opt/vscodium-bin` 612M installed 11.10 22:22 · `~/.npm/_cacache` 604M ·
+`~/.bun/install` 183M · duplicated VS Code/VSCodium extension downloads ~380M ·
+`~/.local/share/opencode/opencode.db` 117M and growing.
+
+| # | Item | Where it belongs | Notes |
+| --- | --- | --- | --- |
+| 1 | **Selectable per-directory cleanup** — a Q&A/menu that lists each candidate with size, class and the effect of removing it, instead of only category presets | cleanup UI | owner explicitly asked for the "old Gemini script" style; categories stay as shortcuts on top |
+| 2 | `~/.npm/_cacache` (604M) | `lang` category, `rebuildable` | `npm cache clean --force` |
+| 3 | `~/.bun/install` (183M) | `lang` | `bun pm cache rm` |
+| 4 | Rust `target/` dirs (554M in `~/bzmenu` alone, untouched since Feb) | `dev` | only directories literally named `target` that sit next to a `Cargo.toml`; never guess |
+| 5 | `~/.config/{Code,VSCodium,desktop-plus}/CachedExtensionVSIXs` incl. `.trash/` (138M) | `editors` | the `.trash/` subdir is where the big files hide |
+| 6 | `~/software/delta-app` + `~/.local/delta.app` | review | two copies of the same app, 210M each |
+| 7 | `~/.config/ai.opencode.desktop/cli` (230M) | review | old CLI payload; confirm against the running desktop app |
+| 8 | **Retention limits** the owner wants (mechanism TBD by the owner): Rust `target/`, npm, bun, `~/.cache/cliphist/db`, systemd coredumps | policy/config | Duckling should read a limit and report/suggest, not silently delete |
+| 9 | **`/opt` and `/usr/lib/electron*` in the scanner** | scan roots | the current scan skips `/opt` without `--system`, which hid the 612M VSCodium install |
+| 10 | **Do not treat these as reclaimable:** flatpak 4.7G object store (all live GTK/Wine deps), system Electron 1.44G (one pinned runtime per app), VS Code forks (each bundles its own Electron — cannot share) | documentation | prevents a future "why didn't you clean 6G" round |
+
+**Not verified:** that cliphist has no retention configured (DB is 224M and grows every minute) and
+whether `~/software/delta-app` duplicates `~/.local/delta.app`.
+
+Model: DeepSeek V4.1 Flash Free (opencode, provider: opencode)
+
+---
+
 ## 11.10.2026 10:19pm CST — Rules learned from a live bash-script cleanup
 
 **Status:** backlog · **Source:** `storage-management-megafix/docs/sessions/2026-11-10-batch-c-zed-steam/status.md`

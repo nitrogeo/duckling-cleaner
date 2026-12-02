@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Duckling
+Comment=Storage scanner and guarded cleaner
+Exec=duckling
+Icon=duckling
+Terminal=true
+Categories=Utility;

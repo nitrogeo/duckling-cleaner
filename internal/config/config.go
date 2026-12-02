@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -108,7 +109,7 @@ func Default(home string) Config {
 	}
 	return Config{
 		Version: Version,
-		Roots:   []Root{{Path: at(".cache"), Cleanable: true, Note: "regenerates"}},
+		Roots:   []Root{defaultRoot(home)},
 		Depth:   DefaultDepth,
 		MinSize: DefaultMinSize,
 		Top:     DefaultTop,
@@ -141,6 +142,27 @@ func Default(home string) Config {
 			},
 		},
 	}
+}
+
+func defaultRoot(home string) Root {
+	cacheDir := ""
+	if runtime.GOOS == "windows" {
+		cacheDir, _ = os.UserCacheDir()
+	}
+	return defaultRootForOS(home, runtime.GOOS, cacheDir)
+}
+
+func defaultRootForOS(home, goos, cacheDir string) Root {
+	if goos == "windows" {
+		if cacheDir == "" {
+			cacheDir = filepath.Join(home, "AppData", "Local")
+		}
+		return Root{
+			Path: cacheDir,
+			Note: "Windows app data; only recognized cache folders are cleanable",
+		}
+	}
+	return Root{Path: filepath.Join(home, ".cache"), Cleanable: true, Note: "regenerates"}
 }
 
 // Path is the default config file location.
@@ -230,8 +252,9 @@ func Normalize(cfg Config, home string) (Config, []string) {
 		roots = append(roots, r)
 	}
 	if len(roots) == 0 {
-		roots = []Root{{Path: filepath.Join(home, ".cache"), Cleanable: true, Note: "regenerates"}}
-		warnings = append(warnings, "no usable roots; falling back to ~/.cache")
+		fallback := defaultRoot(home)
+		roots = []Root{fallback}
+		warnings = append(warnings, "no usable roots; falling back to "+fallback.Path)
 	}
 
 	// Shallowest first, so a nested root is easy to spot and drop.

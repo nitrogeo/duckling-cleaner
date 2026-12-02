@@ -1,12 +1,71 @@
-<!DOCTYPE html>
-<html lang="">
+<!doctype html>
+<!--
+THESIS: A one-action page for cautious storage cleanup; it refuses the cluttered feature-tour layout.
+OWN-WORLD: Ink-black field, warm bone type, a coral accent, and the product's own duckling mark.
+STORY: Duckling helps people inspect storage, review a proposed cleanup, then choose a download.
+FIRST VIEWPORT: Slim dual-brand nav above one centered serif headline, brief reassurance, and a prominent download action.
+FORM: User-pinned, Zen-inspired hero; compact single-purpose landing page, no concept roll because the composition is explicit.
+-->
+<html lang="en">
   <head>
     <meta charset="utf-8">
-    <title></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1d1e1d">
+    <meta name="description" content="See what's using space, review an exact cleanup plan, and choose what goes with Duckling.">
+    <title>Duckling — Make room, deliberately</title>
+    <link rel="icon" href="./assets/duckling.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
-    <header></header>
-    <main></main>
-    <footer></footer>
+    <header class="site-header">
+      <nav class="navigation" aria-label="Main navigation">
+        <div class="brand-group">
+          <a class="brand brand-duckling" href="./" aria-label="Duckling home">
+            <img src="./assets/duckling.svg" width="34" height="34" alt="">
+            <span>duckling</span>
+          </a>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <a class="brand brand-nitrox" href="https://github.com/nitroxhq" aria-label="Nitrox on GitHub">
+            <span>NITROX</span>
+          </a>
+        </div>
+        <div class="nav-actions">
+          <a class="source-link" href="https://github.com/nitrogeo/duckling-cleaner" target="_blank" rel="noopener noreferrer">
+            View source <span aria-hidden="true">↗</span>
+          </a>
+          <a class="button button-small" href="./downloads.html">
+            Download <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="hero" id="main">
+      <div class="hero-content">
+        <div class="hero-mark" aria-hidden="true">
+          <span></span>
+          <img src="./assets/duckling.svg" width="58" height="58" alt="">
+          <span></span>
+        </div>
+        <h1>Know what’s taking space.<br><em>Choose what leaves.</em></h1>
+        <p class="hero-copy">
+          Duckling scans your chosen locations, lays out an exact cleanup plan,
+          and waits for your yes before anything is removed.
+        </p>
+        <a class="button button-primary" href="./downloads.html">
+          Download Duckling <span aria-hidden="true">→</span>
+        </a>
+        <p class="release-note">Available for Windows and Linux <span aria-hidden="true">·</span> macOS coming soon</p>
+      </div>
+      <div class="hero-orbit hero-orbit-one" aria-hidden="true"></div>
+      <div class="hero-orbit hero-orbit-two" aria-hidden="true"></div>
+    </main>
+
+    <footer class="site-footer">
+      <span>Small tool. Clear choices.</span>
+      <a href="https://github.com/nitrogeo/duckling-cleaner/releases/tag/v0.1.0-alpha.1" target="_blank" rel="noopener noreferrer">
+        v0.1.0-alpha.1 <span aria-hidden="true">↗</span>
+      </a>
+    </footer>
   </body>
 </html>

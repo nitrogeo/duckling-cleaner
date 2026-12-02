@@ -32,6 +32,17 @@ func TestLoadCreatesDefaultsWhenMissing(t *testing.T) {
 	}
 }
 
+func TestWindowsDefaultScansLocalAppDataWithoutMakingItCleanable(t *testing.T) {
+	cacheDir := `C:\Users\example\AppData\Local`
+	root := defaultRootForOS(`C:\Users\example`, "windows", cacheDir)
+	if root.Path != cacheDir {
+		t.Fatalf("root path = %q, want %q", root.Path, cacheDir)
+	}
+	if root.Cleanable {
+		t.Fatal("LocalAppData must not be made wholly cleanable")
+	}
+}
+
 func TestLoadRejectsBadJSON(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {

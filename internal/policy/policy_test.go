@@ -58,3 +58,25 @@ func TestNewSkipsEmptyRules(t *testing.T) {
 		t.Fatalf("rules = %d, want 1", got)
 	}
 }
+
+func TestWindowsCacheRulesDoNotMarkAppDataAsSafe(t *testing.T) {
+	home := t.TempDir()
+	local := filepath.Join(home, "AppData", "Local")
+	table := defaultForOS(home, "windows", local)
+
+	cases := []struct {
+		path string
+		want Class
+	}{
+		{filepath.Join(local, "Google", "Chrome", "User Data", "Default", "Cache"), ClassSafe},
+		{filepath.Join(local, "Microsoft", "Edge", "User Data", "Profile 1", "GPUCache"), ClassSafe},
+		{filepath.Join(local, "Mozilla", "Firefox", "Profiles", "abc.default", "cache2"), ClassSafe},
+		{filepath.Join(local, "Temp"), ClassReview},
+		{filepath.Join(local, "SomeApp", "important.db"), ClassUnknown},
+	}
+	for _, test := range cases {
+		if got, _ := table.Classify(test.path); got != test.want {
+			t.Errorf("%s: class = %q, want %q", test.path, got, test.want)
+		}
+	}
+}

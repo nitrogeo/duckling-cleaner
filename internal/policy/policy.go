@@ -6,7 +6,9 @@
 package policy
 
 import (
+	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -181,6 +183,14 @@ var cacheNames = []string{"Cache", "Code Cache", "GPUCache", "ShaderCache", "GrS
 // Default is the policy ported from the Bash watchlist and protected-path
 // config. It is deliberately a flat table: no inheritance, no deletion rights.
 func Default(home string) *Table {
+	localAppData := ""
+	if runtime.GOOS == "windows" {
+		localAppData = os.Getenv("LOCALAPPDATA")
+	}
+	return defaultForOS(home, runtime.GOOS, localAppData)
+}
+
+func defaultForOS(home, goos, localAppData string) *Table {
 	at := func(parts ...string) string {
 		return filepath.Join(append([]string{home}, parts...)...)
 	}
@@ -261,6 +271,43 @@ func Default(home string) *Table {
 		{Path: at(".config", "google-chrome"), Class: ClassNever, Reason: "protected: browser profile"},
 		{Path: at(".config", "chromium"), Class: ClassNever, Reason: "protected: browser profile"},
 		{Path: at(".config", "net.imput.helium"), Class: ClassNever, Reason: "protected: browser profile"},
+	}
+
+	if goos == "windows" {
+		if localAppData == "" {
+			localAppData = filepath.Join(home, "AppData", "Local")
+		}
+		rules = append(rules,
+			Rule{
+				Path:   filepath.Join(localAppData, "Temp"),
+				Class:  ClassReview,
+				Reason: "Windows temporary files: review before removing",
+			},
+			Rule{
+				Path:   filepath.Join(localAppData, "Google", "Chrome", "User Data"),
+				Names:  cacheNames,
+				Class:  ClassSafe,
+				Reason: "Chrome cache subdirectory",
+			},
+			Rule{
+				Path:   filepath.Join(localAppData, "Microsoft", "Edge", "User Data"),
+				Names:  cacheNames,
+				Class:  ClassSafe,
+				Reason: "Edge cache subdirectory",
+			},
+			Rule{
+				Path:   filepath.Join(localAppData, "Chromium", "User Data"),
+				Names:  cacheNames,
+				Class:  ClassSafe,
+				Reason: "Chromium cache subdirectory",
+			},
+			Rule{
+				Path:   filepath.Join(localAppData, "Mozilla", "Firefox", "Profiles"),
+				Names:  []string{"cache2"},
+				Class:  ClassSafe,
+				Reason: "Firefox site cache",
+			},
+		)
 	}
 
 	return New(rules)

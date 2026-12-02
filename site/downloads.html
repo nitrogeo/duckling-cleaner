@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1d1e1d">
+    <meta name="description" content="Download Duckling for Windows or Linux.">
+    <title>Download Duckling</title>
+    <link rel="icon" href="./assets/duckling.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="navigation" aria-label="Main navigation">
+        <div class="brand-group">
+          <a class="brand brand-duckling" href="./" aria-label="Duckling home">
+            <img src="./assets/duckling.svg" width="34" height="34" alt="">
+            <span>duckling</span>
+          </a>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <a class="brand brand-nitrox" href="https://github.com/nitrogeo" aria-label="Nitrox on GitHub">
+            <span>NITROX</span>
+          </a>
+        </div>
+        <div class="nav-actions">
+          <a class="source-link" href="https://github.com/nitrogeo/duckling-cleaner" target="_blank" rel="noopener noreferrer">
+            View source <span aria-hidden="true">↗</span>
+          </a>
+          <a class="button button-small" href="#platforms">
+            Download <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <main class="downloads" id="platforms">
+      <div class="downloads-heading">
+        <a class="back-link" href="./"><span aria-hidden="true">←</span> Back to Duckling</a>
+        <h1>Choose your build.</h1>
+        <p>Current release <span class="release-tag">v0.1.0-alpha.1</span></p>
+      </div>
+
+      <section class="platform-list" aria-label="Available downloads">
+        <article class="platform">
+          <div class="platform-info">
+            <div>
+              <h2>Windows</h2>
+              <p>64-bit · portable executable</p>
+            </div>
+          </div>
+          <a class="button platform-button" href="https://github.com/nitrogeo/duckling-cleaner/releases/download/v0.1.0-alpha.1/duckling-windows-amd64.exe">
+            Download <span aria-hidden="true">↓</span>
+          </a>
+        </article>
+
+        <article class="platform">
+          <div class="platform-info">
+            <div>
+              <h2>Linux</h2>
+              <p>x86_64 · AppImage</p>
+            </div>
+          </div>
+          <a class="button platform-button" href="https://github.com/nitrogeo/duckling-cleaner/releases/download/v0.1.0-alpha.1/duckling-linux-x86_64.AppImage">
+            Download <span aria-hidden="true">↓</span>
+          </a>
+        </article>
+
+        <article class="platform platform-soon">
+          <div class="platform-info">
+            <div>
+              <h2>macOS</h2>
+              <p>A Mac build isn’t published yet.</p>
+            </div>
+          </div>
+          <button class="button platform-button" type="button" disabled>Coming soon</button>
+        </article>
+      </section>
+
+      <a class="release-link" href="https://github.com/nitrogeo/duckling-cleaner/releases/tag/v0.1.0-alpha.1" target="_blank" rel="noopener noreferrer">
+        Release details on GitHub <span aria-hidden="true">↗</span>
+      </a>
+    </main>
+  </body>
+</html>
